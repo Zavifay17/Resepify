@@ -38,7 +38,7 @@ class HidanganFotoService
 
     /** Hasil Commons yang bukan foto masakan. */
     private const KATA_TOLAK = [
-        'bumbu', 'resep', 'logo', 'ikon', 'icon', 'peta', 'map', 'diagram', 'chart',
+        'bumbu', 'rempah', 'resep', 'logo', 'ikon', 'icon', 'peta', 'map', 'diagram', 'chart',
         'bendera', 'ilustrasi', 'cartoon', 'cara membuat', 'how to', 'raw', 'uncooked',
         'field', 'plant', 'tree', 'flower', 'market', 'sold at', 'making', 'making of',
         'beetle', 'larva', 'imago', 'species', 'warming', 'building', 'museum', 'statue',
@@ -120,8 +120,8 @@ class HidanganFotoService
         'panggang' => ['soup', 'sup', 'sop', 'stew', 'boiled', 'steamed', 'raw', 'dessert'],
         'rebus' => ['fried', 'grilled', 'baked', 'dessert', 'cake'],
         'kukus' => ['fried', 'grilled', 'deep', 'dessert', 'cake'],
-        'sop' => ['fried', 'grilled', 'baked', 'cake'],
-        'sup' => ['fried', 'grilled', 'baked', 'cake'],
+        'sop' => ['fried', 'grilled', 'baked', 'cake', 'dry'],
+        'sup' => ['fried', 'grilled', 'baked', 'cake', 'dry'],
         'sayur' => ['dessert', 'cake', 'juice', 'smoothie', 'soup'],
         'es' => ['vegetables', 'vegetable', 'salad', 'curry', 'sambal', 'noodles', 'meat', 'rice', 'chicken', 'fish'],
         'kue' => ['vegetables', 'vegetable', 'curry', 'sambal', 'sate'],
@@ -202,6 +202,18 @@ class HidanganFotoService
         'tempe gembus' => 'tempeh',
         'sayur asam' => 'vegetable soup',
         'sayur lodeh' => 'vegetable coconut soup',
+        'sayur sop' => 'vegetable soup',
+        'sop sayur' => 'vegetable soup',
+        'sup sayur' => 'vegetable soup',
+        'sayur bening' => 'vegetable soup',
+        'daging sapi' => 'beef',
+        'bumbu kuning' => 'turmeric',
+        'ikan goreng' => 'fried fish',
+        'ikan bakar' => 'grilled fish',
+        'ikan kuah' => 'fish soup',
+        'ayam goreng' => 'fried chicken',
+        'ayam bakar' => 'grilled chicken',
+        'tumis daging' => 'beef stir fry',
         'kacang panjang' => 'long bean',
         'buncis' => 'green bean',
         'jagung muda' => 'baby corn',
@@ -234,6 +246,10 @@ class HidanganFotoService
         'rendang' => 'rendang',
         'sate' => 'satay',
         'rawon' => 'beef soup',
+        'sop' => 'soup',
+        'sup' => 'soup',
+        'daging' => 'meat',
+        'kuning' => 'turmeric',
         'sayur' => 'vegetables',
         'sayuran' => 'vegetables',
         'asin' => 'fish soup',
@@ -309,6 +325,7 @@ class HidanganFotoService
 
     /**
      * @param  array<int,string>  $bahan  Nama bahan, dipakai bila judul tidak menemukan foto
+     * @param  array<int,string>  $excludeUrls  URL yang sudah dipakai kartu lain agar foto beraneka ragam
      * @return string|null  URL foto Wikimedia Commons atau null bila tidak ada yang meyakinkan
      */
     public function cari(
@@ -317,7 +334,8 @@ class HidanganFotoService
         array $bahan = [],
         int $maksCari = 10,
         int $requestTimeout = 12,
-        int $retryCount = 1
+        int $retryCount = 1,
+        array $excludeUrls = []
     ): ?string
     {
         $kandidat = $this->kandidat($judul, $wilayah, $bahan);
@@ -326,6 +344,8 @@ class HidanganFotoService
         $ijinLauk = $this->ijinLauk($kataResep);
         $urlTerbaik = null;
         $nilaiTerbaik = -1;
+        $urlCadangan = null;
+        $nilaiCadangan = -1;
         $sisa = max(1, $maksCari);
 
         foreach ($kandidat as $frasa => $asal) {
@@ -382,14 +402,19 @@ class HidanganFotoService
 
                 $nilai = ($skor === 3 ? 100 : 0) + $cocok + $this->bonus($frasa, $asal, $judul);
 
-                if ($nilai > $nilaiTerbaik) {
+                if ($nilai > $nilaiCadangan) {
+                    $nilaiCadangan = $nilai;
+                    $urlCadangan = $url;
+                }
+
+                if (! in_array($url, $excludeUrls, true) && $nilai > $nilaiTerbaik) {
                     $nilaiTerbaik = $nilai;
                     $urlTerbaik = $url;
                 }
             }
         }
 
-        return $urlTerbaik;
+        return $urlTerbaik ?? $urlCadangan;
     }
 
     /**
@@ -572,6 +597,11 @@ class HidanganFotoService
     {
         $hasil = [];
         $ada = fn(array $grup) => (bool) array_intersect($grup, $kata);
+        $berkuah = (bool) array_intersect(['sop', 'sup', 'kuah', 'bening'], $kata);
+
+        if ($berkuah && $ada(self::KELOMPOK_SAYUR)) {
+            $hasil[] = 'vegetable soup';
+        }
 
         if ($ada(self::KELOMPOK_SAYUR)) {
             $hasil[] = trim($verb . ' mixed vegetables');

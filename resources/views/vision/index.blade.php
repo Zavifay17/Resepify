@@ -16,6 +16,7 @@
     recommendations: [],
     recommendationLoading: false,
     recommendationNotice: '',
+    selectedRecipe: null,
     summary: '',
     latency: 0,
     demoNotice: '',
@@ -215,6 +216,17 @@
             window.clearInterval(progressTimer);
             this.recommendationLoading = false;
         }
+    },
+
+    openRecipeModal(recipe) {
+        this.selectedRecipe = recipe;
+        this.$nextTick(() => {
+            if (window.lucide) lucide.createIcons();
+        });
+    },
+
+    closeRecipeModal() {
+        this.selectedRecipe = null;
     },
 
     revealRecipe(element, index) {
@@ -662,7 +674,6 @@
                             <div class="vision-recipe-photo">
                                 <img :src="recipe.image_url" :alt="'Foto ' + recipe.title" loading="lazy"
                                      onerror="this.onerror=null;this.src='{{ asset('images/katalog/default-nusantara.svg') }}'">
-                                <span class="chip chip-brand tag-corner" x-text="(recipe.cooking_time_minutes || 25) + ' mnt'"></span>
                             </div>
                             <div class="vision-recipe-body">
                                 <div>
@@ -670,45 +681,23 @@
                                 </div>
                                 <p class="text-xs text-muted" x-text="recipe.description"></p>
                                 <div class="vision-recipe-meta">
-                                    <span class="chip chip-info text-xs" x-text="(recipe.difficulty || 'Mudah') + ' · ' + (recipe.servings || 2) + ' porsi'"></span>
+                                    <span class="chip chip-brand text-xs">
+                                        <i data-lucide="clock"></i>
+                                        <span x-text="(recipe.cooking_time_minutes || 25) + ' mnt'"></span>
+                                    </span>
+                                    <span class="chip chip-info text-xs" x-text="recipe.difficulty || 'Mudah'"></span>
                                 </div>
                                 <div class="vision-recipe-ingredients" x-show="recipe.used_ingredients?.length">
                                     <strong>Bahan yang digunakan</strong>
                                     <template x-for="(ingredient, ingIdx) in (recipe.used_ingredients || []).slice(0, 4)" :key="(typeof ingredient === 'string' ? ingredient : (ingredient.name || ingredient.item_name || '')) + '-' + ingIdx">
                                         <span class="vision-recipe-ingredient" x-text="typeof ingredient === 'string' ? ingredient : [ingredient.quantity, ingredient.unit, ingredient.name || ingredient.item_name].filter(Boolean).join(' ')"></span>
                                     </template>
-                                    <span class="text-xs text-muted" x-show="recipe.used_ingredients?.length > 4" x-text="'+' + (recipe.used_ingredients.length - 4) + ' bahan lainnya di detail resep'"></span>
+                                    <span class="text-xs text-muted" x-show="recipe.used_ingredients?.length > 4" x-text="'+' + (recipe.used_ingredients.length - 4) + ' bahan lainnya'"></span>
                                 </div>
-                                <details class="vision-recipe-details">
-                                    <summary>Lihat detail resep lengkap</summary>
-                                    <div class="vision-recipe-detail-content">
-                                        <div x-show="recipe.missing_ingredients?.length">
-                                            <strong>Bumbu tambahan</strong>
-                                            <ul class="vision-detail-list">
-                                                <template x-for="(ingredient, mIdx) in (recipe.missing_ingredients || [])" :key="(ingredient.name || '') + '-' + mIdx">
-                                                    <li x-text="[ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' ')"></li>
-                                                </template>
-                                            </ul>
-                                        </div>
-                                        <div x-show="recipe.instructions?.length">
-                                            <strong>Langkah memasak</strong>
-                                            <ol class="vision-recipe-steps">
-                                                <template x-for="(step, stepIndex) in (recipe.instructions || [])" :key="step.step_number || stepIndex">
-                                                    <li>
-                                                        <span class="vision-step-number" x-text="step.step_number || stepIndex + 1"></span>
-                                                        <div>
-                                                            <span x-text="step.action"></span>
-                                                            <small x-show="step.estimated_minutes" x-text="step.estimated_minutes + ' menit'"></small>
-                                                        </div>
-                                                    </li>
-                                                </template>
-                                            </ol>
-                                        </div>
-                                        <p x-show="recipe.chef_tips" class="vision-chef-tip"><strong>Tips Resepify:</strong> <span x-text="recipe.chef_tips"></span></p>
-                                    </div>
-                                </details>
-                                <a x-show="recipe.image_source_url" class="vision-recipe-credit" :href="recipe.image_source_url" target="_blank" rel="noopener noreferrer" x-text="recipe.image_credit"></a>
-                                <span x-show="!recipe.image_source_url" class="vision-recipe-credit" x-text="recipe.image_credit"></span>
+                                <button type="button" @click="openRecipeModal(recipe)" class="btn btn-secondary btn-sm btn-block vision-recipe-btn">
+                                    <i data-lucide="book-open"></i>
+                                    <span>Lihat detail resep lengkap</span>
+                                </button>
                             </div>
                         </article>
                     </template>
@@ -716,6 +705,80 @@
             </section>
         </div>
 
+    </div>
+
+    {{-- Modal Detail Resep (ditampilkan saat tombol pada kartu resep diklik) --}}
+    <div x-show="selectedRecipe !== null" x-cloak @keydown.escape.window="closeRecipeModal()" @click.self="closeRecipeModal()" class="modal-mask" role="dialog" aria-modal="true">
+        <div class="modal" x-show="selectedRecipe !== null" style="max-width:680px">
+            <div class="modal-head">
+                <div>
+                    <h3 x-text="selectedRecipe?.title || ''"></h3>
+                    <div class="flex-center flex-wrap gap-8 mt-8">
+                        <span class="chip chip-brand text-xs" x-text="(selectedRecipe?.cooking_time_minutes || 25) + ' menit'"></span>
+                        <span class="chip chip-info text-xs" x-text="selectedRecipe?.difficulty || 'Mudah'"></span>
+                        <span class="chip text-xs" x-text="(selectedRecipe?.servings || 2) + ' porsi'"></span>
+                    </div>
+                </div>
+                <button type="button" @click="closeRecipeModal()" class="icon-btn" aria-label="Tutup detail resep">
+                    <i data-lucide="x"></i>
+                </button>
+            </div>
+
+            <div class="modal-body stack-16" x-if="selectedRecipe">
+                <div class="vision-modal-photo">
+                    <img :src="selectedRecipe.image_url" :alt="'Foto ' + selectedRecipe.title"
+                         onerror="this.onerror=null;this.src='{{ asset('images/katalog/default-nusantara.svg') }}'">
+                </div>
+
+                <p class="text-sm text-muted mb-0" x-text="selectedRecipe.description"></p>
+
+                <div x-show="selectedRecipe.used_ingredients?.length">
+                    <strong class="text-sm" style="display:block; margin-bottom:8px">Bahan yang digunakan</strong>
+                    <div class="vision-recipe-ingredients">
+                        <template x-for="(ingredient, idx) in (selectedRecipe.used_ingredients || [])" :key="'modal-used-' + idx">
+                            <span class="vision-recipe-ingredient" x-text="typeof ingredient === 'string' ? ingredient : [ingredient.quantity, ingredient.unit, ingredient.name || ingredient.item_name].filter(Boolean).join(' ')"></span>
+                        </template>
+                    </div>
+                </div>
+
+                <div x-show="selectedRecipe.missing_ingredients?.length">
+                    <strong class="text-sm" style="display:block; margin-bottom:6px">Bumbu tambahan</strong>
+                    <ul class="vision-detail-list">
+                        <template x-for="(ingredient, mIdx) in (selectedRecipe.missing_ingredients || [])" :key="'modal-miss-' + mIdx">
+                            <li x-text="[ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' ')"></li>
+                        </template>
+                    </ul>
+                </div>
+
+                <div x-show="selectedRecipe.instructions?.length">
+                    <strong class="text-sm" style="display:block; margin-bottom:8px">Langkah memasak</strong>
+                    <ol class="vision-recipe-steps">
+                        <template x-for="(step, stepIndex) in (selectedRecipe.instructions || [])" :key="'modal-step-' + (step.step_number || stepIndex)">
+                            <li>
+                                <span class="vision-step-number" x-text="step.step_number || stepIndex + 1"></span>
+                                <div>
+                                    <span x-text="step.action"></span>
+                                    <small x-show="step.estimated_minutes" x-text="step.estimated_minutes + ' menit'"></small>
+                                </div>
+                            </li>
+                        </template>
+                    </ol>
+                </div>
+
+                <p x-show="selectedRecipe.chef_tips" class="vision-chef-tip">
+                    <strong>Tips Resepify:</strong> <span x-text="selectedRecipe.chef_tips"></span>
+                </p>
+
+                <div>
+                    <a x-show="selectedRecipe.image_source_url" class="vision-recipe-credit" :href="selectedRecipe.image_source_url" target="_blank" rel="noopener noreferrer" x-text="selectedRecipe.image_credit"></a>
+                    <span x-show="!selectedRecipe.image_source_url" class="vision-recipe-credit" x-text="selectedRecipe.image_credit"></span>
+                </div>
+            </div>
+
+            <div class="modal-foot">
+                <button type="button" @click="closeRecipeModal()" class="btn btn-primary btn-sm">Tutup</button>
+            </div>
+        </div>
     </div>
 
 </div>

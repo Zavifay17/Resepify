@@ -472,6 +472,78 @@ class DeteksiFotoTest extends TestCase
             ->assertSee('Simpan Semua ke Inventaris', false)
             ->assertSee('vision-tab-switch', false)
             ->assertSee('vision-table', false)
-            ->assertSee('vision_recommendations_section', false);
+            ->assertSee('vision_recommendations_section', false)
+            ->assertSee('openRecipeModal(recipe)', false);
+    }
+
+    public function test_tiga_rekomendasi_berbeda_mendapat_foto_commons_yang_beragam(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode(['recipes' => [
+                            [
+                                'title' => 'Sop Sayur Gurih Seledri',
+                                'description' => 'Sup bening segar.',
+                                'used_ingredients' => [['name' => 'Wortel Kupas'], ['name' => 'Kentang']],
+                            ],
+                            [
+                                'title' => 'Tumis Daging Sapi Jamur Brokoli',
+                                'description' => 'Tumis cepat saji.',
+                                'used_ingredients' => [['name' => 'Daging Marinated'], ['name' => 'Brokoli']],
+                            ],
+                            [
+                                'title' => 'Ikan Bumbu Kuning Tomat Segar',
+                                'description' => 'Ikan bumbu kunyit.',
+                                'used_ingredients' => [['name' => 'Ikan Bumbu Kuning'], ['name' => 'Tomat Merah']],
+                            ],
+                        ]]),
+                    ]]],
+                ]],
+                'usageMetadata' => ['promptTokenCount' => 10, 'candidatesTokenCount' => 20, 'totalTokenCount' => 30],
+            ], 200),
+            'commons.wikimedia.org/*' => function ($request) {
+                $query = strtolower((string) data_get($request->data(), 'gsrsearch', ''));
+                $file = match (true) {
+                    str_contains($query, 'vegetable soup') => 'Vegetable soup in bowl.jpg',
+                    str_contains($query, 'beef stir fry') => 'Ginger beef stir fry.jpg',
+                    str_contains($query, 'fish') => 'Indonesian fried fish.jpg',
+                    default => null,
+                };
+
+                if (!$file) {
+                    return Http::response(['query' => ['pages' => []]], 200);
+                }
+
+                return Http::response([
+                    'query' => ['pages' => [
+                        '101' => [
+                            'title' => 'File:' . $file,
+                            'imageinfo' => [[
+                                'mime' => 'image/jpeg',
+                                'thumburl' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/' . rawurlencode($file) . '/960px-' . rawurlencode($file),
+                                'url' => 'https://upload.wikimedia.org/wikipedia/commons/1/11/' . rawurlencode($file),
+                            ]],
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $response = $this->postJson(route('vision.recommend'), [
+            'ingredients' => [
+                ['item_name' => 'Jagung Manis Potong', 'category' => 'Sayuran'],
+                ['item_name' => 'Wortel Kupas', 'category' => 'Sayuran'],
+                ['item_name' => 'Daging Marinated', 'category' => 'Protein Hewani'],
+                ['item_name' => 'Ikan Bumbu Kuning', 'category' => 'Protein Hewani'],
+            ],
+        ])->assertOk()->assertJsonCount(3, 'data.recipes');
+
+        $urls = array_column($response->json('data.recipes'), 'image_url');
+        $this->assertCount(3, array_unique($urls));
+        $this->assertStringContainsStringIgnoringCase('vegetable', $urls[0]);
+        $this->assertStringContainsStringIgnoringCase('beef', $urls[1]);
+        $this->assertStringContainsStringIgnoringCase('fish', $urls[2]);
     }
 }

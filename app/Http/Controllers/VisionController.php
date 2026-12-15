@@ -188,25 +188,57 @@ class VisionController extends Controller
             ->all();
         $ingredientsForPhotos = $ingredientsForPhotos ?: $ingredients;
 
+        $usedPhotos = [];
+        $usedFallbackIngredients = [];
+
         foreach ($recipes as &$recipe) {
             $photo = null;
             $photoIsIngredientFallback = false;
+
+            $recipeIngredientNames = collect((array) ($recipe['used_ingredients'] ?? []))
+                ->map(fn ($item) => trim((string) (is_array($item) ? ($item['name'] ?? $item['item_name'] ?? '') : $item)))
+                ->filter()
+                ->reject(fn ($name) => preg_match('/\b(sachet|bungkus|kemasan|kaldu|bumbu instan|royco|masako|sajiku|racik|kecap|saus|minyak|garam|merica|lada|gula|air)\b/i', $name))
+                ->unique()
+                ->values()
+                ->all();
+
+            $searchIngredients = $recipeIngredientNames ?: $ingredientsForPhotos;
+            $fallbackIngredients = array_values(array_unique(array_merge($recipeIngredientNames, $ingredientsForPhotos)));
 
             try {
                 $photo = $this->fotoService->cari(
                     (string) $recipe['title'],
                     null,
-                    $ingredients,
-                    1,
+                    $searchIngredients,
                     4,
-                    0
+                    4,
+                    0,
+                    $usedPhotos
                 );
 
                 if (!$photo) {
                     $title = strtolower((string) $recipe['title']);
                     $fallbackDish = match (true) {
                         str_contains($title, 'rawon'), str_contains($title, 'ungkep') => 'Beef stew',
-                        str_contains($title, 'kunyit'), str_contains($title, 'kari') => 'Beef curry',
+                        str_contains($title, 'kunyit'), str_contains($title, 'kari') => match (true) {
+                            str_contains($title, 'ikan') => 'Fish curry',
+                            str_contains($title, 'ayam') => 'Chicken curry',
+                            default => 'Beef curry',
+                        },
+                        str_contains($title, 'sop'), str_contains($title, 'sup'), str_contains($title, 'bening') => match (true) {
+                            str_contains($title, 'ayam') => 'Chicken soup',
+                            str_contains($title, 'ikan') => 'Fish soup',
+                            default => 'Vegetable soup',
+                        },
+                        str_contains($title, 'sapi'), str_contains($title, 'daging') => 'Beef stir fry',
+                        str_contains($title, 'ikan') => str_contains($title, 'bakar') ? 'Grilled fish' : 'Fried fish',
+                        str_contains($title, 'ayam') => str_contains($title, 'bakar') ? 'Grilled chicken' : 'Fried chicken',
+                        str_contains($title, 'udang') => 'Fried shrimp',
+                        str_contains($title, 'telur') => 'Omelette',
+                        str_contains($title, 'tempe') => 'Tempe goreng',
+                        str_contains($title, 'tahu') => 'Tahu goreng',
+                        str_contains($title, 'sayur'), str_contains($title, 'tumis'), str_contains($title, 'oseng') => 'Stir fried vegetables',
                         default => null,
                     };
 
@@ -214,26 +246,32 @@ class VisionController extends Controller
                         $photo = $this->fotoService->cari(
                             $fallbackDish,
                             null,
-                            $ingredientsForPhotos,
-                            1,
+                            $fallbackIngredients,
+                            2,
                             4,
-                            0
+                            0,
+                            $usedPhotos
                         );
                         $photoIsIngredientFallback = (bool) $photo;
                     }
 
                     if (!$photo) {
-                        foreach ($ingredientsForPhotos as $mainIngredient) {
+                        $unusedFirst = array_values(array_diff($fallbackIngredients, $usedFallbackIngredients));
+                        $orderedFallbacks = array_values(array_unique(array_merge($unusedFirst, $fallbackIngredients)));
+
+                        foreach ($orderedFallbacks as $mainIngredient) {
                             $photo = $this->fotoService->cari(
                                 $mainIngredient . ' Goreng',
                                 null,
                                 [$mainIngredient],
                                 1,
                                 4,
-                                0
+                                0,
+                                $usedPhotos
                             );
                             if ($photo) {
                                 $photoIsIngredientFallback = true;
+                                $usedFallbackIngredients[] = $mainIngredient;
                                 break;
                             }
                         }
@@ -241,6 +279,10 @@ class VisionController extends Controller
                 }
             } catch (\Throwable) {
                 // Rekomendasi tetap berguna meski Wikimedia Commons tidak tersedia.
+            }
+
+            if ($photo) {
+                $usedPhotos[] = $photo;
             }
 
             $recipe['image_url'] = $photo ?: asset('images/katalog/default-nusantara.svg');

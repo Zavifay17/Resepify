@@ -203,18 +203,39 @@ class VisionController extends Controller
                 );
 
                 if (!$photo) {
-                    foreach ($ingredientsForPhotos as $mainIngredient) {
+                    $title = strtolower((string) $recipe['title']);
+                    $fallbackDish = match (true) {
+                        str_contains($title, 'rawon'), str_contains($title, 'ungkep') => 'Beef stew',
+                        str_contains($title, 'kunyit'), str_contains($title, 'kari') => 'Beef curry',
+                        default => null,
+                    };
+
+                    if ($fallbackDish) {
                         $photo = $this->fotoService->cari(
-                            $mainIngredient . ' Goreng',
+                            $fallbackDish,
                             null,
-                            [$mainIngredient],
+                            $ingredientsForPhotos,
                             1,
                             4,
                             0
                         );
-                        if ($photo) {
-                            $photoIsIngredientFallback = true;
-                            break;
+                        $photoIsIngredientFallback = (bool) $photo;
+                    }
+
+                    if (!$photo) {
+                        foreach ($ingredientsForPhotos as $mainIngredient) {
+                            $photo = $this->fotoService->cari(
+                                $mainIngredient . ' Goreng',
+                                null,
+                                [$mainIngredient],
+                                1,
+                                4,
+                                0
+                            );
+                            if ($photo) {
+                                $photoIsIngredientFallback = true;
+                                break;
+                            }
                         }
                     }
                 }

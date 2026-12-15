@@ -386,6 +386,66 @@ class DeteksiFotoTest extends TestCase
             ->assertJsonPath('data.recipes.0.image_credit', 'Foto hidangan terkait bahan: Wikimedia Commons');
     }
 
+    public function test_tiga_resep_daging_memakai_foto_commons_berdasarkan_jenis_hidangan(): void
+    {
+        Http::fake([
+            'generativelanguage.googleapis.com/*' => Http::response([
+                'candidates' => [[
+                    'content' => ['parts' => [[
+                        'text' => json_encode(['recipes' => [
+                            ['title' => 'Rawon Daging Sapi', 'description' => 'Rawon kuah kluwek.', 'used_ingredients' => [['name' => 'Daging sapi potong']]],
+                            ['title' => 'Daging Sapi Bumbu Kunyit Pedas', 'description' => 'Daging berbumbu kunyit.', 'used_ingredients' => [['name' => 'Daging sapi potong']]],
+                            ['title' => 'Daging Sapi Ungkep Ketumbar', 'description' => 'Daging sapi ungkep.', 'used_ingredients' => [['name' => 'Daging sapi potong']]],
+                        ]]),
+                    ]]],
+                ]],
+                'usageMetadata' => ['promptTokenCount' => 10, 'candidatesTokenCount' => 20, 'totalTokenCount' => 30],
+            ], 200),
+            'commons.wikimedia.org/*' => function ($request) {
+                $query = strtolower((string) data_get($request->data(), 'gsrsearch', ''));
+                $file = str_contains($query, 'beef curry')
+                    ? 'Beef curry rice 003.jpg'
+                    : (str_contains($query, 'beef stew') ? 'Beef stew, rice and coleslaw.jpg' : null);
+
+                if (!$file) {
+                    return Http::response(['query' => ['pages' => []]], 200);
+                }
+
+                return Http::response([
+                    'query' => ['pages' => [
+                        '890' => [
+                            'title' => 'File:' . $file,
+                            'imageinfo' => [[
+                                'mime' => 'image/jpeg',
+                                'thumburl' => 'https://thumb.wikimedia.org/wikipedia/commons/thumb/1/11/' . rawurlencode($file) . '/960px-' . rawurlencode($file),
+                                'url' => 'https://upload.wikimedia.org/wikipedia/commons/1/11/' . rawurlencode($file),
+                            ]],
+                        ],
+                    ]],
+                ], 200);
+            },
+        ]);
+
+        $response = $this->postJson(route('vision.recommend'), [
+            'ingredients' => [
+                ['item_name' => 'Daging sapi potong', 'category' => 'Protein Hewani'],
+                ['item_name' => 'Kluwek', 'category' => 'Bumbu Dapur'],
+                ['item_name' => 'Cabai merah besar', 'category' => 'Bumbu Dapur'],
+                ['item_name' => 'Ketumbar biji', 'category' => 'Bumbu Dapur'],
+            ],
+        ]);
+
+        $response->assertOk()
+            ->assertJsonCount(3, 'data.recipes')
+            ->assertJsonPath('data.recipes.0.image_credit', 'Foto hidangan terkait bahan: Wikimedia Commons')
+            ->assertJsonPath('data.recipes.1.image_credit', 'Foto hidangan terkait bahan: Wikimedia Commons')
+            ->assertJsonPath('data.recipes.2.image_credit', 'Foto hidangan terkait bahan: Wikimedia Commons');
+
+        foreach ($response->json('data.recipes') as $recipe) {
+            $this->assertStringContainsString('thumb.wikimedia.org', $recipe['image_url']);
+        }
+    }
+
     public function test_fallback_rekomendasi_menyediakan_detail_resep_tanpa_api_gemini(): void
     {
         config(['services.gemini.api_key' => '']);
@@ -402,5 +462,16 @@ class DeteksiFotoTest extends TestCase
         $this->assertNotEmpty($result['data']['recipes'][0]['instructions']);
         $this->assertNotEmpty($result['data']['recipes'][0]['chef_tips']);
         Http::assertNothingSent();
+    }
+
+    public function test_halaman_deteksi_foto_memuat_tombol_rekomendasi_dan_tata_letak_rapi(): void
+    {
+        $this->get(route('vision.index'))
+            ->assertOk()
+            ->assertSee('Rekomendasikan Resep AI', false)
+            ->assertSee('Simpan Semua ke Inventaris', false)
+            ->assertSee('vision-tab-switch', false)
+            ->assertSee('vision-table', false)
+            ->assertSee('vision_recommendations_section', false);
     }
 }

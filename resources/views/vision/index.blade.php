@@ -181,6 +181,10 @@
         }, 4500);
 
         try {
+            this.$nextTick(() => {
+                document.getElementById('vision_recommendations_section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
+
             const result = await window.Resepify.post('{{ route('vision.recommend') }}', {
                 ingredients: this.detectedItems.map(item => ({
                     item_name: item.item_name,
@@ -191,6 +195,11 @@
             this.recommendations = result.data?.recipes || [];
             this.recommendationNotice = result.notice || '';
             window.AiTunggu?.selesai('rekomendasi');
+
+            this.$nextTick(() => {
+                if (window.lucide) lucide.createIcons();
+                document.getElementById('vision_recommendations_section')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            });
 
             if (this.recommendations.length === 0) {
                 window.Resepify.toast('Belum ada rekomendasi', 'Coba pilih bahan lain atau pindai foto yang lebih jelas.', 'info');
@@ -210,19 +219,22 @@
 
     revealRecipe(element, index) {
         element.style.setProperty('--reveal-order', index);
+        const show = () => element.classList.add('is-visible');
+        window.setTimeout(show, 220 + index * 90);
+
         if (!('IntersectionObserver' in window)) {
-            element.classList.add('is-visible');
+            show();
             return;
         }
 
         const observer = new IntersectionObserver(entries => {
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
-                    entry.target.classList.add('is-visible');
+                    show();
                     observer.unobserve(entry.target);
                 }
             });
-        }, { threshold: 0.14, rootMargin: '0px 0px -24px 0px' });
+        }, { threshold: 0.08, rootMargin: '0px 0px -12px 0px' });
 
         observer.observe(element);
     },
@@ -273,9 +285,7 @@
             Swal.fire({
                 icon: 'warning',
                 title: 'Belum Ada Foto',
-                text: 'Silakan ambil foto menggunakan kamera atau pilih foto kulkas Anda.',
-                background: '#111C38',
-                color: '#fff'
+                text: 'Silakan ambil foto menggunakan kamera atau pilih foto kulkas Anda.'
             });
             return;
         }
@@ -327,9 +337,7 @@
                     Swal.fire({
                         icon: 'info',
                         title: 'Tidak Ada Bahan Makanan',
-                        text: 'AI tidak menemukan bahan makanan pada foto ini. Coba foto yang lebih jelas atau pilih contoh sampel.',
-                        background: '#111C38',
-                        color: '#fff'
+                        text: 'AI tidak menemukan bahan makanan pada foto ini. Coba foto yang lebih jelas atau pilih contoh sampel.'
                     });
                 }
             } else {
@@ -337,9 +345,7 @@
                 Swal.fire({
                     icon: 'error',
                     title: 'Pemindaian Gagal',
-                    text: res.message || 'Terjadi kendala saat menganalisis foto bahan.',
-                    background: '#111C38',
-                    color: '#fff'
+                    text: res.message || 'Terjadi kendala saat menganalisis foto bahan.'
                 });
             }
         })
@@ -350,9 +356,7 @@
             Swal.fire({
                 icon: 'error',
                 title: 'Koneksi Terputus',
-                text: 'Gagal menghubungi server.',
-                background: '#111C38',
-                color: '#fff'
+                text: 'Gagal menghubungi server.'
             });
         });
     }
@@ -379,17 +383,17 @@
 
         {{-- Panel Kiri: Kamera Langsung atau Unggah Foto --}}
         <div class="card">
-            {{-- Tab Pilihan: Kamera Langsung vs Unggah Berkas --}}
-            <div class="card-head" style="padding:10px 16px; background:var(--bg-subtle); border-bottom:1px solid var(--border)">
-                <div class="flex gap-8" style="width:100%">
+            {{-- Tab Pilihan: Kamera vs Unggah Berkas --}}
+            <div class="card-head" style="padding:10px 12px; background:var(--bg); border-bottom:1px solid var(--line)">
+                <div class="vision-tab-switch">
                     <button type="button" @click="switchTab('camera')"
-                        class="btn btn-sm flex-1 flex-center gap-6"
+                        class="btn btn-sm flex-center gap-6"
                         :class="activeTab === 'camera' ? 'btn-primary' : 'btn-ghost'">
                         <i data-lucide="camera" style="width:14px;height:14px"></i>
-                        <span>Kamera Langsung</span>
+                        <span>Kamera</span>
                     </button>
                     <button type="button" @click="switchTab('upload')"
-                        class="btn btn-sm flex-1 flex-center gap-6"
+                        class="btn btn-sm flex-center gap-6"
                         :class="activeTab === 'upload' ? 'btn-primary' : 'btn-ghost'">
                         <i data-lucide="upload" style="width:14px;height:14px"></i>
                         <span>Unggah File</span>
@@ -500,7 +504,7 @@
         </div>
 
         {{-- Panel Kanan: Hasil Deteksi Sederhana & Bersih --}}
-        <div>
+        <div class="stack-20">
             {{-- Kondisi 1: Belum Ada Analisis --}}
             <div x-show="!loading && detectedItems.length === 0" class="card">
                 <div class="empty" style="padding:40px 20px">
@@ -529,7 +533,7 @@
 
             {{-- Kondisi 3: Hasil Deteksi Tampil (Sederhana, Bersih, Format Baris Ringkas) --}}
             <div x-show="!loading && detectedItems.length > 0" class="card">
-                <div class="card-head flex-between" style="border-bottom:1px solid var(--border)">
+                <div class="card-head flex-between" style="border-bottom:1px solid var(--line)">
                     <div>
                         <h3 class="mb-0 flex-center gap-8">
                             <span class="dot dot-ok"></span>
@@ -549,15 +553,15 @@
                     @csrf
 
                     <div class="card-body flush" style="max-height:480px; overflow-y:auto">
-                        <table class="table" style="font-size:13px">
+                        <table class="table vision-table" style="font-size:13px">
                             <thead>
                                 <tr>
                                     <th style="width:40px">#</th>
                                     <th>Nama Bahan Makanan</th>
-                                    <th style="width:110px">Kategori</th>
-                                    <th style="width:140px">Takaran</th>
+                                    <th style="width:120px">Kategori</th>
+                                    <th style="width:168px">Takaran</th>
                                     <th style="width:100px">Masa Simpan</th>
-                                    <th style="width:40px; text-align:center">Aksi</th>
+                                    <th style="width:44px; text-align:center">Aksi</th>
                                 </tr>
                             </thead>
                             <tbody>
@@ -579,9 +583,9 @@
                                         <td>
                                             <div class="flex-center gap-4">
                                                 <input type="number" step="0.5" :name="'items[' + index + '][estimated_quantity]'" x-model="item.estimated_quantity" required
-                                                    class="input mono" style="padding:6px 8px; width:55px; text-align:center">
+                                                    class="input mono" style="padding:6px 6px; width:72px; text-align:center">
                                                 <input type="text" :name="'items[' + index + '][unit]'" x-model="item.unit" required
-                                                    class="input" style="padding:6px 8px; width:65px">
+                                                    class="input" style="padding:6px 8px; width:86px">
                                             </div>
                                         </td>
                                         <td>
@@ -604,10 +608,10 @@
                             Bersihkan Hasil
                         </button>
                         <div class="vision-result-actions">
-                            <button type="button" @click="recommendRecipes()" :disabled="recommendationLoading || detectedItems.length === 0" class="btn btn-secondary">
+                            <button type="button" @click="recommendRecipes()" :disabled="recommendationLoading || detectedItems.length === 0" class="btn btn-navy">
                                 <span x-show="!recommendationLoading" class="flex-center gap-8">
                                     <i data-lucide="sparkles"></i>
-                                    <span>Rekomendasikan Resep</span>
+                                    <span>Rekomendasikan Resep AI</span>
                                 </span>
                                 <span x-show="recommendationLoading" class="flex-center gap-8">
                                     <span class="ai-titik" data-ai-titik="rekomendasi"><i></i><i></i><i></i></span>
@@ -623,11 +627,15 @@
                 </form>
             </div>
 
-            <section x-show="recommendationLoading || recommendations.length > 0" class="card vision-recommendations" x-cloak aria-live="polite">
-                <div class="card-head">
+            <section id="vision_recommendations_section" x-show="recommendationLoading || recommendations.length > 0" class="card vision-recommendations" x-cloak aria-live="polite">
+                <div class="card-head flex-between">
                     <div>
-                        <h3 class="mb-0 flex-center gap-8"><i data-lucide="sparkles"></i> Rekomendasi dari Bahan Anda</h3>
+                        <h3 class="mb-0 flex-center gap-8"><i data-lucide="sparkles"></i> Rekomendasi Resep dari Bahan Anda</h3>
                         <p class="text-xs text-muted mb-0">Ide masakan disusun Gemini; foto dicari dari Wikimedia Commons, bukan dibuat AI.</p>
+                    </div>
+                    <div class="flex-center gap-8" x-show="!recommendationLoading && recommendations.length > 0">
+                        <span class="chip chip-brand mono strong" x-text="recommendations.length + ' Resep'"></span>
+                        <button type="button" @click="recommendations = []" class="btn btn-ghost btn-sm" title="Tutup rekomendasi">Tutup</button>
                     </div>
                 </div>
 
@@ -651,11 +659,14 @@
                 <div class="vision-recommendation-grid">
                     <template x-for="(recipe, index) in recommendations" :key="index">
                         <article class="vision-recipe" x-init="revealRecipe($el, index)">
-                            <img :src="recipe.image_url" :alt="'Foto ' + recipe.title" loading="lazy">
+                            <div class="vision-recipe-photo">
+                                <img :src="recipe.image_url" :alt="'Foto ' + recipe.title" loading="lazy"
+                                     onerror="this.onerror=null;this.src='{{ asset('images/katalog/default-nusantara.svg') }}'">
+                                <span class="chip chip-brand tag-corner" x-text="(recipe.cooking_time_minutes || 25) + ' mnt'"></span>
+                            </div>
                             <div class="vision-recipe-body">
-                                <div class="flex-between gap-8">
+                                <div>
                                     <h4 x-text="recipe.title"></h4>
-                                    <span class="chip chip-brand text-xs" x-text="(recipe.cooking_time_minutes || 25) + ' mnt'"></span>
                                 </div>
                                 <p class="text-xs text-muted" x-text="recipe.description"></p>
                                 <div class="vision-recipe-meta">
@@ -663,7 +674,7 @@
                                 </div>
                                 <div class="vision-recipe-ingredients" x-show="recipe.used_ingredients?.length">
                                     <strong>Bahan yang digunakan</strong>
-                                    <template x-for="ingredient in (recipe.used_ingredients || []).slice(0, 4)" :key="ingredient">
+                                    <template x-for="(ingredient, ingIdx) in (recipe.used_ingredients || []).slice(0, 4)" :key="(typeof ingredient === 'string' ? ingredient : (ingredient.name || ingredient.item_name || '')) + '-' + ingIdx">
                                         <span class="vision-recipe-ingredient" x-text="typeof ingredient === 'string' ? ingredient : [ingredient.quantity, ingredient.unit, ingredient.name || ingredient.item_name].filter(Boolean).join(' ')"></span>
                                     </template>
                                     <span class="text-xs text-muted" x-show="recipe.used_ingredients?.length > 4" x-text="'+' + (recipe.used_ingredients.length - 4) + ' bahan lainnya di detail resep'"></span>
@@ -674,7 +685,7 @@
                                         <div x-show="recipe.missing_ingredients?.length">
                                             <strong>Bumbu tambahan</strong>
                                             <ul class="vision-detail-list">
-                                                <template x-for="ingredient in (recipe.missing_ingredients || [])" :key="ingredient.name">
+                                                <template x-for="(ingredient, mIdx) in (recipe.missing_ingredients || [])" :key="(ingredient.name || '') + '-' + mIdx">
                                                     <li x-text="[ingredient.quantity, ingredient.unit, ingredient.name].filter(Boolean).join(' ')"></li>
                                                 </template>
                                             </ul>

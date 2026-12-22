@@ -27,6 +27,16 @@
         }
     },
 
+    selectAllIngredients() {
+        const allItems = document.querySelectorAll('.pick-list [data-name]');
+        allItems.forEach(el => {
+            const name = el.dataset.name;
+            if (name && !this.selectedIngredients.includes(name)) {
+                this.selectedIngredients.push(name);
+            }
+        });
+    },
+
     selectAllExpiring() {
         const expiringBadges = document.querySelectorAll('[data-expiring=true]');
         expiringBadges.forEach(el => {
@@ -201,11 +211,17 @@
                             </p>
                         @endif
                     </div>
-                    <div class="flex-center gap-8">
-                        <button type="button" @click="selectAllExpiring()" class="btn btn-secondary btn-sm">
-                            <i data-lucide="zap"></i>
-                            Pilih Semua Bahan Kedaluwarsa
-                        </button>
+                    <div class="flex-center flex-wrap gap-8">
+                        @if($inventoryItems->isNotEmpty())
+                            <button type="button" @click="selectAllIngredients()" :disabled="loading" class="btn btn-navy btn-sm">
+                                <i data-lucide="check-square"></i>
+                                Pilih Semua Bahan
+                            </button>
+                            <button type="button" @click="selectAllExpiring()" :disabled="loading" class="btn btn-secondary btn-sm">
+                                <i data-lucide="zap"></i>
+                                Pilih Semua Bahan Kedaluwarsa
+                            </button>
+                        @endif
                         <button type="button" @click="clearSelection()" x-show="selectedIngredients.length > 0" class="btn btn-ghost btn-sm">
                             Bersihkan
                         </button>

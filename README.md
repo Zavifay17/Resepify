@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="public/images/katalog/default-nusantara.svg" alt="Resepify Banner" width="84" />
-
 # 🍳 Resepify (Resify)
 
 ### 🤖 Sistem Manajemen Inventaris Dapur Cerdas & Generator Resep Berbasis AI
@@ -11,10 +9,16 @@
 [![MySQL 8](https://img.shields.io/badge/MySQL-8.x-4479A1?style=for-the-badge&logo=mysql&logoColor=white)](https://www.mysql.com)
 [![Supabase](https://img.shields.io/badge/Supabase-Cloud%20%26%20Storage-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com)
 [![Google Gemini](https://img.shields.io/badge/Google%20Gemini-AI%20%26%20Vision-4285F4?style=for-the-badge&logo=googlegemini&logoColor=white)](https://ai.google.dev)
-[![Tests](https://img.shields.io/badge/Tests-86%20Passed-16A34A?style=for-the-badge&logo=phpunit&logoColor=white)](#-pengujian-otomatis-automated-testing)
+[![Tests](https://img.shields.io/badge/Tests-87%20Passed-16A34A?style=for-the-badge&logo=phpunit&logoColor=white)](#-pengujian-otomatis-automated-testing)
 [![License: MIT](https://img.shields.io/badge/License-MIT-green.svg?style=for-the-badge)](LICENSE)
 
 *Mengurangi limbah makanan rumah tangga (**zero-waste kitchen**) lewat pemantauan stok kulkas pintar, deteksi bahan via kamera & Computer Vision, peringatan kedaluwarsa otomatis, dan rekomendasi resep Nusantara maupun modern berbasis AI.*
+
+<br />
+
+<img src="docs/images/tampilan-login.jpg" alt="Tampilan Halaman Masuk Resepify" width="760" />
+
+<br />
 
 [✨ Fitur Utama](#-fitur-utama) •
 [🔄 Alur Kerja AI](#-alur-kerja-sistem) •

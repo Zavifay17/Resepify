@@ -156,6 +156,17 @@ class AlurPenggunaanTest extends TestCase
         $this->get(route('recipes.generator'))->assertSee('Ubi Uji Arsip', false);
     }
 
+    public function test_generator_resep_memiliki_tombol_pilih_semua_bahan(): void
+    {
+        $this->tambahBahan('Tomat Uji Pilih Semua', now()->addDays(5));
+
+        $this->get(route('recipes.generator'))
+            ->assertOk()
+            ->assertSee('Pilih Semua Bahan', false)
+            ->assertSee('Pilih Semua Bahan Kedaluwarsa', false)
+            ->assertSee('selectAllIngredients()', false);
+    }
+
     private function tambahBahan(string $nama, $tanggalKadaluarsa): KitchenInventory
     {
         return KitchenInventory::create([
